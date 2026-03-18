@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI at Work · Quick Pulse Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0d0d0d; --surface: #161616; --border: rgba(255,255,255,0.08);
+  --border-hover: rgba(255,255,255,0.18); --text: #f0ede8;
+  --muted: rgba(240,237,232,0.45); --accent: #c8f560; --accent-dark: #9ec23a;
+  --accent-dim: rgba(200,245,96,0.12); --accent-dim2: rgba(200,245,96,0.06);
+  --mono: 'DM Mono', monospace; --sans: 'Syne', sans-serif;
+  --radius: 12px; --radius-sm: 8px;
+}
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; }
+#progress-wrap { position: fixed; top: 0; left: 0; right: 0; height: 2px; background: var(--border); z-index: 100; }
+#progress-fill { height: 100%; background: var(--accent); transition: width 0.5s cubic-bezier(0.4,0,0.2,1); width: 0%; }
+#topbar { position: fixed; top: 0; left: 0; right: 0; height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; z-index: 99; }
+.topbar-brand { font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; }
+.topbar-counter { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+#slides-container { position: fixed; inset: 0; overflow: hidden; }
+.slide { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 80px 24px 100px; opacity: 0; pointer-events: none; transform: translateY(40px); transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.4,0,0.2,1); }
+.slide.active { opacity: 1; pointer-events: all; transform: translateY(0); }
+.slide.exit-up { opacity: 0; transform: translateY(-40px); pointer-events: none; }
+.slide-inner { width: 100%; max-width: 640px; }
+.q-tag { display: inline-block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; padding: 4px 12px; border-radius: 99px; margin-bottom: 20px; background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(200,245,96,0.2); }
+.q-number { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 10px; letter-spacing: 0.06em; }
+.q-title { font-size: clamp(22px, 4vw, 32px); font-weight: 800; line-height: 1.15; color: var(--text); margin-bottom: 10px; }
+.q-sub { font-size: 15px; color: var(--muted); line-height: 1.6; margin-bottom: 36px; font-weight: 400; }
+.role-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 32px; }
+.role-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; cursor: pointer; background: var(--surface); transition: border-color 0.15s, background 0.15s, transform 0.15s; text-align: left; }
+.role-card:hover { border-color: var(--border-hover); transform: translateY(-1px); }
+.role-card.selected { border-color: var(--accent); background: var(--accent-dim); }
+.role-icon { font-size: 18px; margin-bottom: 10px; display: block; color: var(--muted); }
+.role-card.selected .role-icon { color: var(--accent); }
+.role-name { font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.3; }
+.role-desc { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+.options-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 32px; }
+.opt { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px; cursor: pointer; font-size: 14px; color: var(--text); background: var(--surface); transition: border-color 0.12s, background 0.12s, transform 0.1s; display: flex; align-items: flex-start; gap: 12px; line-height: 1.45; }
+.opt:hover { border-color: var(--border-hover); transform: translateX(2px); }
+.opt.selected { border-color: var(--accent); background: var(--accent-dim); }
+.opt-key { font-family: var(--mono); font-size: 11px; color: var(--muted); min-width: 16px; padding-top: 1px; flex-shrink: 0; }
+.opt.selected .opt-key { color: var(--accent); }
+.sentiment-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 32px; }
+.sent-btn { flex: 1; min-width: 100px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 10px; text-align: center; cursor: pointer; font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--text); background: var(--surface); transition: border-color 0.12s, background 0.12s; }
+.sent-btn:hover { border-color: var(--border-hover); }
+.sent-btn.selected { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+.scale-wrap { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.scale-btn { width: 46px; height: 46px; border: 1px solid var(--border); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 14px; cursor: pointer; color: var(--muted); background: var(--surface); transition: border-color 0.12s, background 0.12s, color 0.12s; }
+.scale-btn:hover { border-color: var(--border-hover); color: var(--text); }
+.scale-btn.selected { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+.scale-labels { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 32px; }
+#nav-bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 16px 28px 24px; display: flex; align-items: center; justify-content: space-between; z-index: 99; }
+.btn-back { font-family: var(--sans); font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: none; cursor: pointer; padding: 10px 0; transition: color 0.15s; }
+.btn-back:hover { color: var(--text); }
+.btn-back:disabled { opacity: 0; pointer-events: none; }
+.btn-next { font-family: var(--sans); font-size: 14px; font-weight: 700; color: #0d0d0d; background: var(--accent); border: none; border-radius: var(--radius-sm); padding: 12px 28px; cursor: pointer; transition: background 0.15s, opacity 0.2s, transform 0.1s; opacity: 0.3; pointer-events: none; }
+.btn-next.ready { opacity: 1; pointer-events: all; }
+.btn-next:hover { background: var(--accent-dark); transform: scale(1.02); }
+.btn-next:active { transform: scale(0.98); }
+.kbd-hint { font-family: var(--mono); font-size: 11px; color: var(--muted); text-align: center; flex: 1; }
+.welcome-eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin-bottom: 16px; }
+.welcome-title { font-size: clamp(28px, 5vw, 48px); font-weight: 800; line-height: 1.08; color: var(--text); margin-bottom: 16px; }
+.welcome-desc { font-size: 16px; color: var(--muted); line-height: 1.65; margin-bottom: 36px; max-width: 480px; }
+.welcome-meta { display: flex; gap: 24px; flex-wrap: wrap; }
+.meta-item { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.meta-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.slide.results-slide { overflow-y: auto; align-items: flex-start; padding-top: 70px; padding-bottom: 120px; }
+.results-wrap { width: 100%; max-width: 680px; }
+.results-headline { font-size: clamp(26px, 5vw, 42px); font-weight: 800; line-height: 1.1; color: var(--text); margin-bottom: 6px; }
+.results-headline span { color: var(--accent); }
+.results-role { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 28px; letter-spacing: 0.06em; text-transform: uppercase; }
+.sum-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 24px; }
+.sum-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; }
+.sum-label { font-family: var(--mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+.sum-value { font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.3; }
+.sum-value.accent { color: var(--accent); }
+.insight-block { border-left: 2px solid var(--accent); padding: 14px 16px; background: var(--accent-dim2); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; margin-bottom: 10px; }
+.insight-t { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+.insight-b { font-size: 13px; color: var(--muted); line-height: 1.55; }
+.results-actions { display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap; align-items: center; }
+.btn-restart { font-family: var(--sans); font-size: 13px; font-weight: 600; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 11px 20px; background: none; color: var(--muted); cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+.btn-restart:hover { border-color: var(--border-hover); color: var(--text); }
+.btn-copy { font-family: var(--sans); font-size: 13px; font-weight: 700; border: none; border-radius: var(--radius-sm); padding: 11px 20px; background: var(--accent); color: #0d0d0d; cursor: pointer; transition: background 0.15s; }
+.btn-copy:hover { background: var(--accent-dark); }
+.copy-toast { display: none; font-family: var(--mono); font-size: 12px; color: var(--accent); }
+.copy-toast.show { display: block; }
+/* submission status pill */
+.submit-status { font-family: var(--mono); font-size: 11px; padding: 4px 12px; border-radius: 99px; border: 1px solid; }
+.submit-status.sending { color: var(--muted); border-color: var(--border); }
+.submit-status.ok { color: var(--accent); border-color: rgba(200,245,96,0.3); background: var(--accent-dim); }
+.submit-status.err { color: #f09595; border-color: rgba(240,149,149,0.3); background: rgba(240,149,149,0.08); }
+</style>
+</head>
+<body>
+
+<!--
+  ════════════════════════════════════════════
+  SETUP INSTRUCTIONS
+  ════════════════════════════════════════════
+  1. Open script.google.com → New project
+  2. Paste the full contents of Code.gs
+  3. Deploy → New deployment
+     - Type: Web app
+     - Execute as: Me
+     - Who has access: Anyone
+  4. Copy the Web App URL
+  5. Paste it below replacing YOUR_SCRIPT_URL
+  ════════════════════════════════════════════
+-->
+<script>
+  const SHEET_URL = "https://script.google.com/macros/s/AKfycbyzQrd5ubIv2Okx_3s2lBbSPL6CBNOpgkSLz4rFVm3Ja5TbewCQv_PquLBW271f8tgF/exec";
+</script>
+
+<div id="progress-wrap"><div id="progress-fill"></div></div>
+
+<div id="topbar">
+  <div class="topbar-brand">AI Pulse Check</div>
+  <div class="topbar-counter" id="counter"></div>
+</div>
+
+<div id="slides-container">
+
+  <!-- SLIDE 0: Welcome -->
+  <div class="slide active" id="s0">
+    <div class="slide-inner">
+      <div class="welcome-eyebrow">5 questions · ~2 min</div>
+      <div class="welcome-title">How are you<br>really using AI<br>at work?</div>
+      <div class="welcome-desc">Not the hype. Not the roadmap. Right now — in your actual day-to-day. This short pulse check is for IT professionals across all disciplines.</div>
+      <div class="welcome-meta">
+        <div class="meta-item"><div class="meta-dot"></div>Role-adaptive questions</div>
+        <div class="meta-item"><div class="meta-dot"></div>Anonymous</div>
+        <div class="meta-item"><div class="meta-dot"></div>Instant insights</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 1: Role -->
+  <div class="slide" id="s1">
+    <div class="slide-inner">
+      <div class="q-number">Step 1 of 6</div>
+      <div class="q-title">Who are you at work?</div>
+      <div class="q-sub">We'll adapt questions to your role.</div>
+      <div class="role-grid">
+        <div class="role-card" data-role="ux" onclick="pickRole(this)"><span class="role-icon">✦</span><div class="role-name">UX / UI Designer</div><div class="role-desc">Research, prototyping, interfaces</div></div>
+        <div class="role-card" data-role="dev" onclick="pickRole(this)"><span class="role-icon">⌥</span><div class="role-name">Developer / Engineer</div><div class="role-desc">Frontend, backend, full-stack</div></div>
+        <div class="role-card" data-role="pm" onclick="pickRole(this)"><span class="role-icon">◈</span><div class="role-name">PM / PO</div><div class="role-desc">Product, roadmaps, delivery</div></div>
+        <div class="role-card" data-role="exec" onclick="pickRole(this)"><span class="role-icon">◉</span><div class="role-name">CTO / CEO / VP</div><div class="role-desc">Strategy, org, budget</div></div>
+        <div class="role-card" data-role="data" onclick="pickRole(this)"><span class="role-icon">⊞</span><div class="role-name">Data / ML / Analyst</div><div class="role-desc">Models, pipelines, insights</div></div>
+        <div class="role-card" data-role="qa" onclick="pickRole(this)"><span class="role-icon">⊛</span><div class="role-name">QA / DevOps / Sec</div><div class="role-desc">Testing, infra, reliability</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 2: Q1 -->
+  <div class="slide" id="s2">
+    <div class="slide-inner">
+      <div class="q-number">Question 1 of 5</div>
+      <div class="q-tag">For everyone</div>
+      <div class="q-title">How often do you use AI tools for real work — not experiments?</div>
+      <div class="options-list" id="opts-q1">
+        <div class="opt" onclick="pick(this,'q1')"><span class="opt-key">A</span>Multiple times a day — it's baked into my workflow</div>
+        <div class="opt" onclick="pick(this,'q1')"><span class="opt-key">B</span>A few times a week — helpful but not essential</div>
+        <div class="opt" onclick="pick(this,'q1')"><span class="opt-key">C</span>Occasionally — I try it then go back to my usual way</div>
+        <div class="opt" onclick="pick(this,'q1')"><span class="opt-key">D</span>Rarely or never — I haven't found real value yet</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 3: Q2 -->
+  <div class="slide" id="s3">
+    <div class="slide-inner">
+      <div class="q-number">Question 2 of 5</div>
+      <div class="q-tag">For everyone</div>
+      <div class="q-title">What's your single biggest friction point with AI at work?</div>
+      <div class="options-list" id="opts-q2">
+        <div class="opt" onclick="pick(this,'q2')"><span class="opt-key">A</span>Output quality — hallucinations, wrong answers, unreliable results</div>
+        <div class="opt" onclick="pick(this,'q2')"><span class="opt-key">B</span>Trust & compliance — data privacy, policy, legal uncertainty</div>
+        <div class="opt" onclick="pick(this,'q2')"><span class="opt-key">C</span>Skill gap — I don't know how to prompt or use it effectively</div>
+        <div class="opt" onclick="pick(this,'q2')"><span class="opt-key">D</span>Tooling — fragmented, no integration with my existing stack</div>
+        <div class="opt" onclick="pick(this,'q2')"><span class="opt-key">E</span>Culture — leadership, team, or clients are skeptical or resistant</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 4: Q3 role-specific -->
+  <div class="slide" id="s4">
+    <div class="slide-inner">
+      <div class="q-number">Question 3 of 5</div>
+      <div class="q-tag" id="q3-tag">Role-specific</div>
+      <div class="q-title" id="q3-title"></div>
+      <div class="options-list" id="opts-q3"></div>
+    </div>
+  </div>
+
+  <!-- SLIDE 5: Q4 role-specific -->
+  <div class="slide" id="s5">
+    <div class="slide-inner">
+      <div class="q-number">Question 4 of 5</div>
+      <div class="q-tag" id="q4-tag">Role-specific</div>
+      <div class="q-title" id="q4-title"></div>
+      <div class="options-list" id="opts-q4"></div>
+    </div>
+  </div>
+
+  <!-- SLIDE 6: Q5 sentiment + scale -->
+  <div class="slide" id="s6">
+    <div class="slide-inner">
+      <div class="q-number">Question 5 of 5</div>
+      <div class="q-tag">For everyone</div>
+      <div class="q-title">How do you actually feel about AI in your work right now?</div>
+      <div class="q-sub">Not the roadmap. Not the hype. Right now.</div>
+      <div class="sentiment-row" id="sent-row">
+        <div class="sent-btn" onclick="pickSent(this)">Excited</div>
+        <div class="sent-btn" onclick="pickSent(this)">Cautiously optimistic</div>
+        <div class="sent-btn" onclick="pickSent(this)">Neutral / unsure</div>
+        <div class="sent-btn" onclick="pickSent(this)">Skeptical</div>
+        <div class="sent-btn" onclick="pickSent(this)">Anxious</div>
+      </div>
+      <div class="q-sub" style="margin-bottom:12px;">Bonus — honestly: how much of your output could AI replicate without you?</div>
+      <div class="scale-wrap" id="scale-q6"></div>
+      <div class="scale-labels"><span>None at all</span><span>Almost all of it</span></div>
+    </div>
+  </div>
+
+  <!-- SLIDE 7: Results -->
+  <div class="slide results-slide" id="s7">
+    <div class="results-wrap">
+      <div class="results-headline">Your AI<br><span id="res-stage">snapshot</span></div>
+      <div class="results-role" id="res-role"></div>
+      <div class="sum-grid" id="sum-grid"></div>
+      <div id="insights-container"></div>
+      <div class="results-actions">
+        <button class="btn-restart" onclick="restart()">Start over</button>
+        <button class="btn-copy" onclick="copyResults()">Copy summary</button>
+        <div class="copy-toast" id="copy-toast">Copied ✓</div>
+        <div id="submit-status"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="nav-bar">
+  <button class="btn-back" id="btn-back" onclick="goBack()" disabled>← Back</button>
+  <div class="kbd-hint" id="kbd-hint">press Enter or Space to continue</div>
+  <button class="btn-next" id="btn-next" onclick="goNext()">Continue →</button>
+</div>
+
+<script>
+const ROLE_LABELS = { ux:'UX / UI Designer', dev:'Developer / Engineer', pm:'PM / PO', exec:'CTO / CEO / VP', data:'Data / ML / Analyst', qa:'QA / DevOps / Sec' };
+
+const Q3 = {
+  ux:   { tag:'✦ For designers',     title:'Where does AI genuinely help you most in design work?',                   opts:['Generating ideas & creative direction faster','Writing copy, microcopy, or content for flows','User research synthesis — themes, patterns, summaries','Accessibility checks or spec documentation','Honestly, it mostly gets in the way of real design thinking'] },
+  dev:  { tag:'⌥ For engineers',     title:'How does AI change your actual coding velocity?',                         opts:['Major boost — writes boilerplate, I focus on logic','Moderate — useful for lookup, less for complex problems','Mixed — saves time here, costs time debugging AI output there','Minimal — I\'m faster without it for my kind of work','Still figuring out how to integrate it properly'] },
+  pm:   { tag:'◈ For product people', title:'Which PM / PO task has AI improved the most for you?',                  opts:['Writing specs, PRDs, and user stories','Synthesizing research, feedback, or meeting notes','Prioritisation frameworks and roadmap thinking','Stakeholder communication and status updates','None — decisions still need me fully present'] },
+  exec: { tag:'◉ For leaders',        title:'What\'s your primary concern about AI adoption across your org?',       opts:['ROI clarity — hard to measure real productivity gains','Talent & skill gaps — teams aren\'t ready to leverage it','Governance & risk — security, IP, compliance exposure','Vendor lock-in — too dependent on one platform','Speed — competitors are moving faster than we are'] },
+  data: { tag:'⊞ For data & ML',      title:'Where do LLMs create the most friction in your data work?',            opts:['Reliability — stochastic outputs break deterministic pipelines','Evaluation — no good way to measure if output is actually correct','Tooling immaturity — ecosystem changes too fast to standardise','Model selection — too many options, unclear trade-offs','Stakeholder expectations — they think AI is magic'] },
+  qa:   { tag:'⊛ For QA & DevOps',   title:'Has AI changed how you approach testing or reliability work?',          opts:['Yes — AI generates test cases I wouldn\'t have thought of','Somewhat — useful for documentation and coverage analysis','Minimally — edge cases still need deep human expertise','Not really — our work is too context-specific for generic AI','Piloting it but haven\'t committed yet'] }
+};
+const Q4 = {
+  ux:   { tag:'✦ For designers',     title:'How concerned are you that AI will change the strategic value of design?',         opts:['Very — the role fundamentally shifts in 2–3 years','Somewhat — execution shrinks, strategy grows','Not much — taste, empathy, systems thinking can\'t be automated','Unsure — I see conflicting signals','Already changing, and I\'m actively adapting'] },
+  dev:  { tag:'⌥ For engineers',     title:'How do you think about trust in AI-generated code?',                               opts:['Like a junior dev — always review, never merge blind','Trust it for low-stakes code, verify carefully for critical paths','Verify everything — review overhead often matches time saved','Build validation layers — trust but automate the check','Still forming my approach'] },
+  pm:   { tag:'◈ For product people', title:'Is your team using AI in a structured way — or mostly ad hoc?',                  opts:['Structured — agreed tools, workflows and review processes','Intentional but informal — aligned direction, no formal process','Ad hoc — individuals experimenting independently','Actively avoiding it — deliberate decision for now','In the middle of figuring this out'] },
+  exec: { tag:'◉ For leaders',        title:'In 12 months, what\'s most likely to be true of AI in your org?',               opts:['Embedded in core products and shipped to customers','Used internally to lift productivity across most teams','Piloting in a few areas, results still inconclusive','Still mostly individual use, no org-level shift','We\'ll have made a clear strategic bet — in or out'] },
+  data: { tag:'⊞ For data & ML',      title:'How are you thinking about AI\'s impact on data quality and decision integrity?', opts:['High concern — LLM outputs can corrupt downstream decisions silently','Moderate — we have guardrails but they\'re not battle-tested','Manageable — our pipelines already handle uncertainty well','Low concern — we\'re using AI in bounded, lower-stakes contexts','Real challenge and we\'re actively solving for it'] },
+  qa:   { tag:'⊛ For QA & DevOps',   title:'How do you think about AI\'s impact on your security posture?',                  opts:['Increased risk — AI-generated code introduces new attack surface','Neutral — different risk vectors, not necessarily worse','Potential improvement — AI can find vulnerabilities faster','Too early to tell — not enough evidence in our context','Live concern we\'re actively governing'] }
+};
+
+let state = { step: 0, role: null, answers: {} };
+const TOTAL = 7;
+
+function updateUI() {
+  document.getElementById('progress-fill').style.width = Math.round((state.step / TOTAL) * 100) + '%';
+  const labels = ['','1/6','2/6','3/6','4/6','5/6','6/6',''];
+  document.getElementById('counter').textContent = labels[state.step] || '';
+  document.getElementById('btn-back').disabled = state.step === 0;
+  const hint = document.getElementById('kbd-hint');
+  const next = document.getElementById('btn-next');
+  if (state.step === 7) { hint.style.display = 'none'; next.style.display = 'none'; return; }
+  hint.style.display = ''; next.style.display = '';
+  next.textContent = state.step === 6 ? 'See results →' : 'Continue →';
+  checkReady();
+}
+
+function checkReady() {
+  const map = { 0:true, 1:!!state.role, 2:!!state.answers.q1, 3:!!state.answers.q2, 4:!!state.answers.q3, 5:!!state.answers.q4, 6:!!state.answers.q5 && state.answers.q6 !== undefined };
+  document.getElementById('btn-next').classList.toggle('ready', !!map[state.step]);
+}
+
+function showSlide(n) {
+  document.querySelectorAll('.slide').forEach(s => s.classList.remove('active','exit-up'));
+  document.getElementById('s'+n).classList.add('active');
+}
+
+function goNext() {
+  if (!document.getElementById('btn-next').classList.contains('ready')) return;
+  if (state.step === 6) { buildResults(); return; }
+  const cur = document.getElementById('s'+state.step);
+  cur.classList.add('exit-up');
+  setTimeout(() => cur.classList.remove('exit-up','active'), 400);
+  state.step++;
+  if (state.step === 4) injectRoleQ(3, Q3, 'q3');
+  if (state.step === 5) injectRoleQ(4, Q4, 'q4');
+  setTimeout(() => { showSlide(state.step); updateUI(); }, 50);
+}
+
+function goBack() {
+  if (state.step === 0) return;
+  state.step--;
+  showSlide(state.step);
+  updateUI();
+}
+
+function pickRole(el) {
+  document.querySelectorAll('.role-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  state.role = el.dataset.role;
+  checkReady();
+}
+
+function pick(el, qid) {
+  el.closest('.options-list').querySelectorAll('.opt').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  state.answers[qid] = el.textContent.trim().replace(/^[A-E]/, '').trim();
+  checkReady();
+}
+
+function pickSent(el) {
+  document.querySelectorAll('#sent-row .sent-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  state.answers.q5 = el.textContent.trim();
+  checkReady();
+}
+
+function injectRoleQ(qNum, bank, qid) {
+  const d = bank[state.role || 'pm'];
+  document.getElementById('q'+qNum+'-tag').textContent = d.tag;
+  document.getElementById('q'+qNum+'-title').textContent = d.title;
+  const c = document.getElementById('opts-q'+qNum);
+  c.innerHTML = '';
+  'ABCDE'.split('').forEach((l, i) => {
+    if (!d.opts[i]) return;
+    const el = document.createElement('div');
+    el.className = 'opt';
+    el.innerHTML = '<span class="opt-key">'+l+'</span>'+d.opts[i];
+    el.onclick = () => pick(el, qid);
+    c.appendChild(el);
+  });
+}
+
+function buildScaleQ6() {
+  const w = document.getElementById('scale-q6');
+  for (let i = 0; i <= 10; i++) {
+    const b = document.createElement('div');
+    b.className = 'scale-btn'; b.textContent = i;
+    b.onclick = () => {
+      w.querySelectorAll('.scale-btn').forEach(x => x.classList.remove('selected'));
+      b.classList.add('selected');
+      state.answers.q6 = i;
+      checkReady();
+    };
+    w.appendChild(b);
+  }
+}
+
+// ─── Submit to Google Sheets ───────────────────────────
+async function submitToSheets() {
+  const statusEl = document.getElementById('submit-status');
+  if (!SHEET_URL || SHEET_URL === 'https://script.google.com/macros/s/AKfycbyzQrd5ubIv2Okx_3s2lBbSPL6CBNOpgkSLz4rFVm3Ja5TbewCQv_PquLBW271f8tgF/exec') return;
+
+  statusEl.textContent = 'Saving…';
+  statusEl.className = 'submit-status sending';
+
+  const payload = {
+    role: ROLE_LABELS[state.role] || state.role,
+    q1: state.answers.q1 || '',
+    q2: state.answers.q2 || '',
+    q3: state.answers.q3 || '',
+    q4: state.answers.q4 || '',
+    q5: state.answers.q5 || '',
+    q6: state.answers.q6 !== undefined ? state.answers.q6 : ''
+  };
+
+  try {
+    await fetch(SHEET_URL, {
+      method: 'POST',
+      mode: 'no-cors',     // Apps Script requires no-cors
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    // no-cors = opaque response, so we optimistically show success
+    statusEl.textContent = 'Response saved ✓';
+    statusEl.className = 'submit-status ok';
+  } catch (err) {
+    statusEl.textContent = 'Could not save — check SHEET_URL';
+    statusEl.className = 'submit-status err';
+  }
+}
+
+function buildResults() {
+  state.step = 7;
+  showSlide(7);
+  updateUI();
+  submitToSheets(); // fire & forget
+
+  const role = ROLE_LABELS[state.role] || 'IT Professional';
+  const stageMap = [['Multiple times','Power User'],['A few times','Regular Adopter'],['Occasionally','Cautious Explorer'],['Rarely','Skeptic / Early Stage']];
+  const stage = (stageMap.find(([k]) => (state.answers.q1||'').startsWith(k)) || ['','Explorer'])[1];
+
+  document.getElementById('res-stage').textContent = stage;
+  document.getElementById('res-role').textContent = role;
+
+  const cards = [
+    { label:'Adoption stage', value:stage, accent:true },
+    { label:'Feeling about AI', value:state.answers.q5||'—' },
+    { label:'AI replication score', value:state.answers.q6!==undefined?state.answers.q6+' / 10':'—' },
+    { label:'Primary friction', value:(state.answers.q2||'—').split(' — ')[0] }
+  ];
+  document.getElementById('sum-grid').innerHTML = cards.map(c =>
+    '<div class="sum-card"><div class="sum-label">'+c.label+'</div><div class="sum-value'+(c.accent?' accent':'')+'">'+(c.value||'—')+'</div></div>'
+  ).join('');
+
+  const fi = {
+    'Output quality': { t:'Reliability is your primary barrier', b:'Hallucinations and inconsistent output are blocking deeper adoption. Treat AI like a smart junior — useful, but always needs checking.' },
+    'Trust & compliance': { t:'Governance is unsolved in your context', b:'Compliance uncertainty keeps AI at arm\'s length. Most orgs are in the same boat — pressure for approved toolchains is mounting industry-wide.' },
+    'Skill gap': { t:'Prompting is an underrated skill', b:'The gap between median and expert AI users is surprisingly large and growing. Getting value from AI is a learnable skill — deliberate practice beats trial and error.' },
+    'Tooling': { t:'Integration beats experimentation', b:'Real productivity unlocks when AI is wired into your existing workflow — not in a separate tab. This is a product gap and an org problem simultaneously.' },
+    'Culture': { t:'Adoption is blocked upstream', b:'When skepticism lives at leadership or client level, individual adoption stalls regardless of tool quality. The bottleneck is narrative and trust, not technology.' }
+  };
+  const fKey = Object.keys(fi).find(k => (state.answers.q2||'').includes(k));
+  const fInsight = fi[fKey] || { t:'Complex friction pattern', b:'Your friction is multi-faceted. Focus on one point at a time — trying to solve for all simultaneously stalls progress.' };
+
+  const ai = {
+    'Power User': { t:'You\'re ahead of the curve', b:'Daily AI usage puts you in a minority. The risk now is over-reliance — keep sharpening underlying skills, not just optimising prompts.' },
+    'Regular Adopter': { t:'Solid usage, room to systematise', b:'Weekly use without deeper integration often leaves efficiency on the table. Making it a reflex rather than a decision is the next level.' },
+    'Cautious Explorer': { t:'You\'re at the inflection point', b:'The gap between "I tried it" and "it works for me" is almost always about finding one specific use case that clicks — and drilling into that.' },
+    'Skeptic / Early Stage': { t:'Healthy skepticism, worth revisiting', b:'The tools have changed significantly in the last 12 months. If your last trial was a while ago, the experience will likely be different now.' },
+    'Explorer': { t:'Still forming your view', b:'You\'re in the right phase. The key is moving from exploration to one committed use case.' }
+  };
+  const aInsight = ai[stage] || ai['Explorer'];
+
+  document.getElementById('insights-container').innerHTML = [aInsight, fInsight].map(i =>
+    '<div class="insight-block"><div class="insight-t">'+i.t+'</div><div class="insight-b">'+i.b+'</div></div>'
+  ).join('');
+}
+
+function copyResults() {
+  const lines = [
+    '── AI Pulse Check · Results ──',
+    'Role: '+(ROLE_LABELS[state.role]||'—'),
+    'Q1: '+(state.answers.q1||'—'),
+    'Q2: '+(state.answers.q2||'—'),
+    'Q3: '+(state.answers.q3||'—'),
+    'Q4: '+(state.answers.q4||'—'),
+    'Q5: '+(state.answers.q5||'—'),
+    'Bonus: '+(state.answers.q6!==undefined?state.answers.q6+'/10':'—')
+  ];
+  navigator.clipboard.writeText(lines.join('\n')).then(() => {
+    const t = document.getElementById('copy-toast');
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2000);
+  });
+}
+
+function restart() {
+  state = { step:0, role:null, answers:{} };
+  document.querySelectorAll('.role-card,.opt,.sent-btn,.scale-btn').forEach(el => el.classList.remove('selected'));
+  document.getElementById('submit-status').textContent = '';
+  showSlide(0); updateUI();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goNext(); }
+  if (e.key === 'ArrowLeft' || e.key === 'Backspace') goBack();
+  if ([2,3,4,5].includes(state.step)) {
+    const map = {'1':'A','2':'B','3':'C','4':'D','5':'E','a':'A','b':'B','c':'C','d':'D','e':'E'};
+    const l = map[e.key] || map[e.key.toLowerCase()];
+    if (l) {
+      const qId = {2:'q1',3:'q2',4:'q3',5:'q4'}[state.step];
+      const idx = 'ABCDE'.indexOf(l);
+      const el = document.querySelector('#s'+state.step+' .options-list')?.querySelectorAll('.opt')[idx];
+      if (el) pick(el, qId);
+    }
+  }
+});
+
+buildScaleQ6();
+updateUI();
+</script>
+</body>
+</html>
